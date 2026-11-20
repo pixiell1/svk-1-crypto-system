@@ -264,7 +264,6 @@ class Rng:
     # СБОР И ОЦЕНКА (СЧ.2)
     # ------------------------------------------------------------------
     def _collect_entropy(self) -> None:
-        """Собирает ровно столько байт, сколько нужно для набора энтропии"""
         chunks = []
         required_bits = self._config.internal_state_size * 8
         collected_bits = 0.0
@@ -277,7 +276,7 @@ class Rng:
             if needed_bits <= 0:
                 break
                 
-            # Сколько байт нужно взять из этого источника
+            # Берем столько байт, сколько нужно для набора энтропии
             bytes_needed = int(needed_bits / src.min_entropy_per_byte) + 1
             
             try:
@@ -285,7 +284,6 @@ class Rng:
                 if data:
                     chunks.append(data)
                     collected_bits += len(data) * src.min_entropy_per_byte
-                    self._log(f"collect: {src.name} дал {len(data)} байт (энтропии: {collected_bits} бит)")
             except Exception as e:
                 self._log(f"collect: ошибка {src.name}: {e}")
                 
@@ -295,21 +293,22 @@ class Rng:
         self._entropy_pool = b"".join(chunks)
 
     def _estimate_entropy(self) -> bool:
-        total_bits = 0.0
-        for src in self._descriptor.sources:
-            if src.available:
-                # Примерная оценка (можно улучшить, если хранить реальный размер)
-                total_bits += src.min_entropy_per_byte * 64 
+        required_bits = self._config.internal_state_size * 8
         
-        required = self._config.internal_state_size * 8
+        # Считаем среднюю энтропию ТОЛЬКО по доступным источникам
+        available_sources = [s for s in self._descriptor.sources if s.available]
+        if not available_sources:
+            return False
+            
+        avg_entropy = sum(s.min_entropy_per_byte for s in available_sources) / len(available_sources)
         
-        # Так как мы собираем нужное количество байт в _collect_entropy,
-        # мы просто проверяем, хватит ли пула
-        actual_bits = len(self._entropy_pool) * self._config.min_entropy_per_byte
-        ok = actual_bits >= required
+        # Считаем реальное количество набранных бит
+        actual_bits = len(self._entropy_pool) * avg_entropy
         
-        self._log(f"estimate: собрано {actual_bits:.1f} бит, нужно {required}, ok={ok}")
-        return ok
+        # Добавляем логирование для отладки
+        self._log(f"estimate: собрано {actual_bits:.1f} бит, нужно {required_bits}")
+        
+        return actual_bits >= required_bits
 
     # ------------------------------------------------------------------
     # ПЕРЕМЕШИВАНИЕ (СЧ.6)
