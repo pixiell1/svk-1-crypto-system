@@ -1,0 +1,10 @@
+exclude_paths:
+  - "venv"
+  - "node_modules"
+  - ".git"
+  - "tests"
+  - "__pycache__"
+
+disabled_rules: []
+
+severity_threshold: "HIGH"
