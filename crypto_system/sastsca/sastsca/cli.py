@@ -12,7 +12,7 @@ EXIT_OK = 0
 EXIT_VULNS = 1
 EXIT_ERROR = 2
 
-SEVERITY_LEVELS = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4, "UNKNOWN": 0}
+SEVERITY_LEVELS = {"LOW": 1, "MEDIUM": 2, "MODERATE": 2, "HIGH": 3, "CRITICAL": 4, "UNKNOWN": 0}
 
 def load_config(path=".sastsca.yml"):
     default_cfg = {"exclude_paths": [], "disabled_rules": [], "severity_threshold": "HIGH"}

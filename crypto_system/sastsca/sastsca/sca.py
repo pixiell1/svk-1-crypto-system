@@ -51,6 +51,9 @@ def scan_dependencies(path, config):
                         db_specific = v.get("database_specific", {})
                         if "severity" in db_specific:
                             severity = db_specific["severity"].upper()
+                            # Приводим MODERATE к MEDIUM
+                            if severity == "MODERATE":
+                                severity = "MEDIUM"
                         else:
                             # Если совсем нет данных, ставим HIGH для уязвимостей, у которых есть фикс
                             severity = "HIGH" if fixed_ver != "Unknown" else "MEDIUM"
