@@ -33,3 +33,8 @@ dist/
 .idea/
 *.swp
 .DS_Store
+
+# PyInstaller
+build/
+dist/
+*.exe
