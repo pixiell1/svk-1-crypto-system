@@ -5,11 +5,14 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QColor
 from PySide6.QtCore import Qt
 from theme import T
+from core.audit import EventCategory, EventStatus, EventLevel
+
 
 class JournalPage(QWidget):
-    def __init__(self, audit):
+    def __init__(self, audit, role="admin"):
         super().__init__()
         self._audit = audit
+        self._role = role
 
         v = QVBoxLayout(self)
         v.setContentsMargins(24, 24, 24, 24)
@@ -24,7 +27,6 @@ class JournalPage(QWidget):
         cv = QVBoxLayout(card)
         cv.setContentsMargins(16, 16, 16, 16)
 
-        # Таблица
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Время", "Событие", "Пользователь", "Результат"])
         self.table.verticalHeader().setVisible(False)
@@ -35,16 +37,20 @@ class JournalPage(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         cv.addWidget(self.table)
 
-        # Кнопки
         btn_layout = QHBoxLayout()
-        
-        self.clear_btn = QPushButton("🗑 Очистить журнал")
-        self.clear_btn.setObjectName("Ghost")
-        self.clear_btn.setCursor(Qt.PointingHandCursor)
-        self.clear_btn.setStyleSheet(f"color: {T.RED}; border: 1px solid {T.RED};")
-        self.clear_btn.clicked.connect(self._clear_logs)
-        btn_layout.addWidget(self.clear_btn)
-        
+
+        if role == "admin":
+            self.clear_btn = QPushButton("🗑 Очистить журнал")
+            self.clear_btn.setObjectName("Ghost")
+            self.clear_btn.setCursor(Qt.PointingHandCursor)
+            self.clear_btn.setStyleSheet(f"color: {T.RED}; border: 1px solid {T.RED};")
+            self.clear_btn.clicked.connect(self._clear_logs)
+            btn_layout.addWidget(self.clear_btn)
+        else:
+            lbl = QLabel("🔒 Только просмотр (роль: Пользователь)")
+            lbl.setStyleSheet(f"color: {T.TEXT_MUTED}; font-size: 12px;")
+            btn_layout.addWidget(lbl)
+
         btn_layout.addStretch()
 
         self.refresh_btn = QPushButton("🔄 Обновить")
@@ -54,7 +60,6 @@ class JournalPage(QWidget):
         btn_layout.addWidget(self.refresh_btn)
 
         cv.addLayout(btn_layout)
-
         v.addWidget(card)
         self.refresh()
 
@@ -62,33 +67,28 @@ class JournalPage(QWidget):
         self.table.setRowCount(0)
         if not self._audit:
             return
-
         records = self._audit.read_records(limit=200)
-        # Разворачиваем, чтобы новые были сверху
         records = records[::-1]
-
         for r in records:
             row = self.table.rowCount()
             self.table.insertRow(row)
-
             ts = r.get("event_datetime", "")[:19]
             desc = r.get("description", "")
             user = r.get("user_account", "")
             status = r.get("status", "")
             action = r.get("action", "")
             level = r.get("level", "")
-
             self.table.setItem(row, 0, QTableWidgetItem(ts))
             self.table.setItem(row, 1, QTableWidgetItem(desc))
             self.table.setItem(row, 2, QTableWidgetItem(user))
-
             res_text, color = self._colorize(status, action, level)
             item = QTableWidgetItem(res_text)
             item.setForeground(QColor(color))
             self.table.setItem(row, 3, item)
 
     def _clear_logs(self):
-        """Удаляет все записи из журнала"""
+        if self._role != "admin":
+            return
         if self.table.rowCount() == 0:
             QMessageBox.information(self, "Журнал", "Журнал уже пуст.")
             return
@@ -96,23 +96,18 @@ class JournalPage(QWidget):
         reply = QMessageBox.question(
             self, "Очистка журнала",
             "Вы уверены, что хотите удалить ВСЕ записи из журнала?\nЭто действие необратимо.",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         )
 
         if reply == QMessageBox.Yes:
             if self._audit and self._audit.clear_log():
                 self.refresh()
-                # Записываем в лог факт очистки
                 if self._audit:
-                    # ИМПОРТИРУЕМ ПРАВИЛЬНЫЕ КЛАССЫ (если их нет в шапке файла, добавь)
-                    from core.audit import EventCategory, EventStatus
-                    
                     self._audit.log(
                         source="journal", user="admin",
                         description="Журнал событий очищен администратором",
-                        category=EventCategory.OBJECT,  # <-- ИСПОЛЬЗУЕМ ENUM
-                        status=EventStatus.SUCCESS      # <-- ИСПОЛЬЗУЕМ ENUM
+                        category=EventCategory.OBJECT,
+                        status=EventStatus.SUCCESS
                     )
                 QMessageBox.information(self, "Успех", "Журнал очищен.")
                 self.refresh()
